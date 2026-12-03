@@ -400,6 +400,67 @@ private slots:
         QCOMPARE(folder, (QStringList{"1 a.flac", "2 b.flac", "live.mkv"}));
     }
 
+    // A folder with its subfolders: each folder's files together, its own
+    // before its subfolders', every name along the way in natural order.
+    void aFolderBringsItsSubfolders() {
+        QTemporaryDir dir, state;
+        const QDir root(dir.path());
+        for (const char *folder : {"10 October", "2 June", "2 June/evening", "a", "a b", ".thumbnails", "empty", "elsewhere/deep"})
+            QVERIFY(root.mkpath(folder));
+        const QStringList files{"b.jpg", "a.jpg", "notes.txt", "10 October/1.jpg", "2 June/IMG_10.jpg", "2 June/IMG_9.jpg",
+                                "2 June/clip.mp4", "2 June/evening/late.png", "a/z.jpg", "a b/y.jpg", "a/memo.flac",
+                                ".thumbnails/t.jpg", "2 June/.hidden.jpg"};
+        for (const QString &file : files)
+            QVERIFY(write(root.filePath(file), "x"));
+        QVERIFY(writePhoto(root.filePath("elsewhere/far.jpg"), QSize(40, 30), 1));
+        QVERIFY(writePhoto(root.filePath("elsewhere/deep/farther.jpg"), QSize(40, 30), 1));
+        // Links to folders aren't followed: one back up the tree would never end.
+        QVERIFY(QFile::link(dir.path(), root.filePath("a/up")));
+        QVERIFY(QFile::link(root.filePath("elsewhere"), root.filePath("2 June/link")));
+        // A link to a file is a file.
+        QVERIFY(QFile::link(root.filePath("elsewhere/far.jpg"), root.filePath("a b/linked.jpg")));
+        auto relative = [&](const QStringList &paths) {
+            QStringList found;
+            for (const QString &path : paths)
+                found << root.relativeFilePath(path);
+            return found;
+        };
+        const QStringList all{"a.jpg", "b.jpg", "2 June/clip.mp4", "2 June/IMG_9.jpg", "2 June/IMG_10.jpg",
+                              "2 June/evening/late.png", "10 October/1.jpg", "a/z.jpg", "a b/linked.jpg", "a b/y.jpg",
+                              "elsewhere/far.jpg", "elsewhere/deep/farther.jpg"};
+        QCOMPARE(relative(playlist::folder(dir.path(), true)), all);
+        QCOMPARE(relative(playlist::folder(dir.path() + "/", true)), all);
+        // Without them, it is the folder's own files, as before.
+        QCOMPARE(relative(playlist::folder(dir.path())), (QStringList{"a.jpg", "b.jpg"}));
+        // Songs against pictures is settled over the whole of it.
+        for (const char *song : {"a/1.flac", "a/2.flac", "a b/3.flac", "empty/4.flac", "5.flac", "2 June/6.flac", "7.flac",
+                                 "8.flac", "9.flac", "10.flac", "a/11.flac"})
+            QVERIFY(write(root.filePath(song), "x"));
+        QCOMPARE(relative(playlist::folder(dir.path(), true)),
+                 (QStringList{"5.flac", "7.flac", "8.flac", "9.flac", "10.flac", "2 June/6.flac", "2 June/clip.mp4",
+                              "a/1.flac", "a/2.flac", "a/11.flac", "a/memo.flac", "a b/3.flac", "empty/4.flac"}));
+
+        // Opened so, a file in a subfolder is titled by where it is.
+        Backend::Options options;
+        options.positionsPath = state.filePath("positions.json");
+        options.audio = false;
+        options.previews = false;
+        Backend backend(options);
+        QSignalSpy opened(&backend, &Backend::folderOpened);
+        backend.open({root.filePath("a/../elsewhere/")}, true);
+        QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(relative(backend.playlist()), (QStringList{"elsewhere/far.jpg", "elsewhere/deep/farther.jpg"}));
+        QCOMPARE(backend.title(), QString("far.jpg"));
+        QVERIFY(backend.next());
+        QCOMPARE(backend.title(), QString("deep/farther.jpg"));
+        QCOMPARE(backend.fileName(), QString("farther.jpg"));
+        // A folder opened without them is titled by its file's name alone.
+        backend.open({root.filePath("elsewhere/deep")});
+        QTRY_COMPARE(opened.count(), 2);
+        QCOMPARE(backend.title(), QString("farther.jpg"));
+        backend.close();
+    }
+
     // Pictures
 
     void exifIsRead() {

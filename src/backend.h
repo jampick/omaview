@@ -158,7 +158,8 @@ public:
 
     // Paths or URLs as a command line gives them: several are the playlist,
     // one local file brings its folder.
-    Q_INVOKABLE void open(const QStringList &arguments);
+    // With subfolders, a folder brings the files of the folders inside it too.
+    Q_INVOKABLE void open(const QStringList &arguments, bool subfolders = false);
     Q_INVOKABLE void openUrls(const QList<QUrl> &urls);
     Q_INVOKABLE void openDialog();
     // Asks the compositor to give the window this size; false when it can't.
@@ -303,7 +304,7 @@ private:
     void buildPictureInfo(Row row);
     void applyVolume();
     // Opens what open() found, a folder's files already listed.
-    void openItems(const QStringList &items, bool folder);
+    void openItems(const QStringList &items, bool folder, const QString &root = {});
     void applyBoost();
     void startPreviews();
 
@@ -332,6 +333,7 @@ private:
     QUrl m_source;
     quint64 m_generation = 0;      // which file async work belongs to
     quint64 m_listGeneration = 0;  // which open a folder listing belongs to
+    QString m_root;  // the folder opened with its subfolders, which titles are told from
     // Set when the file changes or the window closes; its ffprobe and
     // subtitle extractions check it and stop.
     std::shared_ptr<std::atomic_bool> m_cancel;

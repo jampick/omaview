@@ -236,8 +236,13 @@ QString Backend::fileName() const {
     return m_source.isLocalFile() ? QFileInfo(m_source.toLocalFile()).fileName() : m_source.toString();
 }
 
+// A file in a subfolder of the folder opened says which: "2019/June/a.jpg".
 QString Backend::title() const {
-    return !m_title.isEmpty() ? m_title : fileName();
+    if (!m_title.isEmpty())
+        return m_title;
+    if (!m_root.isEmpty() && m_source.isLocalFile() && m_source.toLocalFile().startsWith(m_root))
+        return m_source.toLocalFile().mid(m_root.size());
+    return fileName();
 }
 
 bool Backend::playing() const {
@@ -434,7 +439,7 @@ void Backend::setRhi(QRhi *rhi) {
         m_sink->setRhi(rhi);
 }
 
-void Backend::open(const QStringList &arguments) {
+void Backend::open(const QStringList &arguments, bool subfolders) {
     // Whatever was opened last wins over a folder still being listed.
     const quint64 list = ++m_listGeneration;
     // Files only: a URL is a stream, which is mpv's job.
@@ -452,27 +457,31 @@ void Backend::open(const QStringList &arguments) {
         openItems(paths, false);
         return;
     }
+    // One folder's subfolders have something to be told from; several
+    // folders' files keep their names.
+    const QString root = subfolders && paths.size() == 1 ? QDir(paths.first()).absolutePath() + '/' : QString();
     // A folder is its files, shown as the grid, and listed in the background
     // so a big or slow one never holds up the window.
     QPointer<Backend> self(this);
-    (void)QtConcurrent::run([self, paths, list] {
+    (void)QtConcurrent::run([self, paths, list, subfolders, root] {
         QEventLoopLocker keepRunning;
         QStringList items;
         for (const QString &path : paths)
-            items << (QFileInfo(path).isDir() ? playlist::folder(path) : QStringList{path});
-        QMetaObject::invokeMethod(qApp, [self, items, list] {
+            items << (QFileInfo(path).isDir() ? playlist::folder(path, subfolders) : QStringList{path});
+        QMetaObject::invokeMethod(qApp, [self, items, list, root] {
             if (self && self->m_listGeneration == list)
-                self->openItems(items, true);
+                self->openItems(items, true, root);
         }, Qt::QueuedConnection);
     });
 }
 
-void Backend::openItems(const QStringList &items, bool folder) {
+void Backend::openItems(const QStringList &items, bool folder, const QString &root) {
     if (items.isEmpty()) {
         emit nothingToOpen();
         return;
     }
     rememberPosition();
+    m_root = root;
     m_playlist = items;
     m_index = -1;
     m_holdPlayback = folder;

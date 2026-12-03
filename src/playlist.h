@@ -18,7 +18,10 @@ bool picture(const QString &path);
 QStringList siblings(const QString &path);
 // A folder's files, in natural order: its pictures and videos when it has
 // more pictures than songs, as a camera's does, and otherwise its songs and
-// videos, so an album's cover isn't one of its tracks.
-QStringList folder(const QString &directory);
+// videos, so an album's cover isn't one of its tracks. With its subfolders,
+// theirs come too, each folder's files together and before its subfolders'.
+// Hidden folders are left out, and a link to a folder isn't followed, so a
+// link back up the tree can't go round for ever.
+QStringList folder(const QString &directory, bool subfolders = false);
 
 }  // namespace playlist

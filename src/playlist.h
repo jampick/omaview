@@ -23,5 +23,8 @@ QStringList siblings(const QString &path);
 // Hidden folders are left out, and a link to a folder isn't followed, so a
 // link back up the tree can't go round for ever.
 QStringList folder(const QString &directory, bool subfolders = false);
+// The start a folder's files share, its path with one slash on the end:
+// "/home/me/" for "/home/me", and "/" for "/" rather than "//".
+QString root(const QString &directory);
 
 }  // namespace playlist

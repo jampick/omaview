@@ -95,6 +95,7 @@ static void sort(QStringList &paths) {
     // file then carries its folder's place.
     struct Folder {
         QStringView path;
+        QList<QStringView> parts;
         QList<QCollatorSortKey> keys;
     };
     QHash<QStringView, int> places;
@@ -104,16 +105,22 @@ static void sort(QStringList &paths) {
         if (places.contains(folder))
             continue;
         places.insert(folder, 0);
+        const QList<QStringView> parts = folder.split('/', Qt::SkipEmptyParts);
         QList<QCollatorSortKey> keys;
-        for (const QStringView part : folder.split('/', Qt::SkipEmptyParts))
+        for (const QStringView part : parts)
             keys.push_back(collator.sortKey(part.toString()));
-        folders.push_back({folder, std::move(keys)});
+        folders.push_back({folder, parts, std::move(keys)});
     }
+    // Names the same but for case, "A" and "a", are told apart at their own
+    // level, so neither folder's subfolders come between the other's files.
     std::sort(folders.begin(), folders.end(), [](const Folder &a, const Folder &b) {
         const qsizetype shared = std::min(a.keys.size(), b.keys.size());
-        for (qsizetype i = 0; i < shared; ++i)
+        for (qsizetype i = 0; i < shared; ++i) {
             if (const int order = a.keys[i].compare(b.keys[i]))
                 return order < 0;
+            if (a.parts[i] != b.parts[i])
+                return a.parts[i] < b.parts[i];
+        }
         return a.keys.size() != b.keys.size() ? a.keys.size() < b.keys.size() : a.path < b.path;
     });
     for (int i = 0; i < folders.size(); ++i)
@@ -184,6 +191,12 @@ QStringList folder(const QString &directory, bool subfolders) {
     found.append(videos);
     sort(found);
     return found;
+}
+
+QString root(const QString &directory) {
+    if (directory.isEmpty())
+        return {};
+    return directory.endsWith('/') ? directory : directory + '/';
 }
 
 }  // namespace playlist

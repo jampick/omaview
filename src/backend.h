@@ -176,6 +176,9 @@ public:
     // Lists the folder again with its subfolders' files, or without them,
     // in the background; the file shown stays shown when it is still there.
     Q_INVOKABLE void setSubfolders(bool subfolders);
+    // The other of what was asked last, so a second toggle while the folder
+    // is still being read undoes the first.
+    Q_INVOKABLE void toggleSubfolders();
     // Asks the compositor to give the window this size; false when it can't.
     Q_INVOKABLE bool reshapeWindow(QSize size) { return hyprland::reshape(size); }
     Q_INVOKABLE void togglePlay();
@@ -324,6 +327,8 @@ private:
     // or not.
     void openItems(const QStringList &items, bool folder, const QString &directory = {}, bool subfolders = false);
     void setFolder(const QString &directory, bool subfolders);
+    // A listing again is under way and nothing opened since.
+    bool relisting() const { return m_listing && m_relist == m_listGeneration; }
     void setListing(bool listing);
     void applyBoost();
     void startPreviews();
@@ -358,6 +363,7 @@ private:
     bool m_subfolders = false;
     bool m_listing = false;
     quint64 m_relist = 0;  // which listing again the listing flag waits on
+    bool m_wantSubfolders = false;  // what that listing again was asked for
     // Set when the file changes or the window closes; its ffprobe and
     // subtitle extractions check it and stop.
     std::shared_ptr<std::atomic_bool> m_cancel;

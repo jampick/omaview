@@ -236,13 +236,15 @@ QString Backend::fileName() const {
     return m_source.isLocalFile() ? QFileInfo(m_source.toLocalFile()).fileName() : m_source.toString();
 }
 
-// A file in a subfolder of the folder opened says which: "2019/June/a.jpg".
+// A file in a subfolder of the folder opened says which: "2019/June/a.jpg",
+// or "2019/June/Song Title" for one with a title of its own.
 QString Backend::title() const {
-    if (!m_title.isEmpty())
-        return m_title;
+    QString relative;
     if (!m_root.isEmpty() && m_source.isLocalFile() && m_source.toLocalFile().startsWith(m_root))
-        return m_source.toLocalFile().mid(m_root.size());
-    return fileName();
+        relative = m_source.toLocalFile().mid(m_root.size());
+    if (m_title.isEmpty())
+        return relative.isEmpty() ? fileName() : relative;
+    return relative.section('/', 0, -2, QString::SectionIncludeTrailingSep) + m_title;
 }
 
 bool Backend::playing() const {
@@ -488,7 +490,7 @@ void Backend::openItems(const QStringList &items, bool folder, const QString &di
         return;
     }
     rememberPosition();
-    m_root = subfolders && !directory.isEmpty() ? directory + '/' : QString();
+    m_root = subfolders ? playlist::root(directory) : QString();
     setFolder(directory, subfolders && !directory.isEmpty());
     m_playlist = items;
     m_index = -1;
@@ -517,12 +519,31 @@ void Backend::openItems(const QStringList &items, bool folder, const QString &di
     }
 }
 
+void Backend::toggleSubfolders() {
+    setSubfolders(!(relisting() ? m_wantSubfolders : m_subfolders));
+}
+
 void Backend::setSubfolders(bool subfolders) {
-    if (m_folder.isEmpty() || subfolders == m_subfolders)
+    if (m_folder.isEmpty())
         return;
+    // While the folder is read again, the newest request wins: the same one
+    // again is already on its way, and the other undoes it.
+    if (relisting()) {
+        if (subfolders == m_wantSubfolders)
+            return;
+        if (subfolders == m_subfolders) {
+            ++m_listGeneration;
+            m_relist = 0;
+            setListing(false);
+            return;
+        }
+    } else if (subfolders == m_subfolders) {
+        return;
+    }
     // As any open, whatever is opened or picked meanwhile wins.
     const quint64 list = ++m_listGeneration;
     m_relist = list;
+    m_wantSubfolders = subfolders;
     setListing(true);
     const QString directory = m_folder;
     QPointer<Backend> self(this);
@@ -551,7 +572,7 @@ void Backend::setSubfolders(bool subfolders) {
                 self->openItems(items, true, directory, subfolders);
                 return;
             }
-            self->m_root = subfolders ? directory + '/' : QString();
+            self->m_root = subfolders ? playlist::root(directory) : QString();
             self->m_playlist = items;
             self->m_index = at;
             self->setFolder(directory, subfolders);

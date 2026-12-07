@@ -253,7 +253,7 @@ FocusScope {
                 shortcut: "Ctrl+Shift+M"
                 Accessible.checkable: true
                 Accessible.checked: backend.subfolders
-                onClicked: backend.setSubfolders(!backend.subfolders)
+                onClicked: backend.toggleSubfolders()
             }
         }
     }

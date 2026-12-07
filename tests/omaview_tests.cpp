@@ -461,6 +461,54 @@ private slots:
         backend.close();
     }
 
+    // Folders named the same but for case, as Linux lets "A" and "a" be,
+    // each keep their files and subfolders together.
+    void foldersAlikeButForCaseStayApart() {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        for (const char *folder : {"A/sub", "a", "b"})
+            QVERIFY(root.mkpath(folder));
+        for (const char *file : {"A/one.jpg", "a/three.jpg", "A/sub/two.jpg", "b/four.jpg"})
+            QVERIFY(write(root.filePath(file), "x"));
+        QStringList found;
+        for (const QString &path : playlist::folder(dir.path(), true))
+            found << root.relativeFilePath(path);
+        QCOMPARE(found, (QStringList{"A/one.jpg", "A/sub/two.jpg", "a/three.jpg", "b/four.jpg"}));
+    }
+
+    // The start titles are told from is the folder with one slash, the root
+    // folder's too, which is "/" and not "//".
+    void aFoldersRootHasOneSlash() {
+        QCOMPARE(playlist::root("/"), QString("/"));
+        QCOMPARE(playlist::root("/home/me"), QString("/home/me/"));
+        QCOMPARE(playlist::root("/home/me/"), QString("/home/me/"));
+        QCOMPARE(playlist::root(QString()), QString());
+    }
+
+    // With its subfolders, a video with a title of its own still says which
+    // subfolder it is in.
+    void aTitledFileInASubfolderSaysWhere() {
+        QTemporaryDir dir, state;
+        const QDir root(dir.path());
+        QVERIFY(root.mkpath("live"));
+        QVERIFY(ffmpeg(dir.path(), {"-f", "lavfi", "-i", "testsrc2=size=64x36:rate=5:duration=1", "-c:v", "libx264",
+                                    "-pix_fmt", "yuv420p", "-metadata", "title=Encore", "live/encore.mkv"}));
+        QVERIFY(QFile::copy(root.filePath("live/encore.mkv"), root.filePath("top.mkv")));
+        Backend::Options options;
+        options.positionsPath = state.filePath("positions.json");
+        options.audio = false;
+        options.previews = false;
+        Backend backend(options);
+        QSignalSpy opened(&backend, &Backend::folderOpened);
+        backend.open({dir.path()}, true);
+        QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(backend.playlist(), (QStringList{root.filePath("top.mkv"), root.filePath("live/encore.mkv")}));
+        QTRY_COMPARE_WITH_TIMEOUT(backend.title(), QString("Encore"), 10000);
+        QVERIFY(backend.next());
+        QTRY_COMPARE_WITH_TIMEOUT(backend.title(), QString("live/Encore"), 10000);
+        backend.close();
+    }
+
     // From inside the app: the folder shown takes its subfolders in, and
     // leaves them out again, listed in the background, the file shown kept.
     void aFolderTakesItsSubfoldersInAndOut() {
@@ -520,6 +568,30 @@ private slots:
         QVERIFY(backend.go(1));
         QTRY_VERIFY(!backend.listing());
         QTest::qWait(50);
+        QVERIFY(!backend.subfolders());
+        QCOMPARE(backend.playlistCount(), 2);
+
+        // A second toggle while it lists undoes the first, and nothing is
+        // read in; the newest of several is the one that lands.
+        backend.toggleSubfolders();
+        QVERIFY(backend.listing());
+        backend.toggleSubfolders();
+        QVERIFY(!backend.listing());
+        QTest::qWait(50);
+        QVERIFY(!backend.subfolders());
+        QCOMPARE(backend.playlistCount(), 2);
+        backend.toggleSubfolders();
+        backend.toggleSubfolders();
+        backend.toggleSubfolders();
+        QVERIFY(backend.listing());
+        QTRY_VERIFY(!backend.listing());
+        QVERIFY(backend.subfolders());
+        QCOMPARE(backend.playlistCount(), 6);
+        // The same asked twice is asked once.
+        backend.setSubfolders(false);
+        backend.setSubfolders(false);
+        QVERIFY(backend.listing());
+        QTRY_VERIFY(!backend.listing());
         QVERIFY(!backend.subfolders());
         QCOMPARE(backend.playlistCount(), 2);
 

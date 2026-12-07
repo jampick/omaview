@@ -437,7 +437,7 @@ ApplicationWindow {
         onActivated: {
             if (!win.gridShown)
                 win.toggleGrid()
-            backend.setSubfolders(!backend.subfolders)
+            backend.toggleSubfolders()
         }
     }
     function toggleGrid() {

@@ -4,7 +4,7 @@ Omarchy's picture viewer and media player, listed in the launcher as Media Viewe
 
 ![A photo, with its controls](screenshots/picture.jpg)
 
-Ctrl+M, or opening a folder, shows everything in it as a grid. Pictures fill in as they decode, and the video under the pointer flips through frames from across the whole of it, silently, so you can tell one clip from the next before opening any.
+Ctrl+M, or opening a folder, shows everything in it as a grid. Pictures fill in as they decode, and the video under the pointer flips through frames from across the whole of it, silently, so you can tell one clip from the next before opening any. Ctrl+Shift+M, or Include subfolders in the grid's corner, brings in the files of the folders inside it, a photo archive's years and months say, as one grid, and takes them out again. A folder holding nothing but folders opens with them already in.
 
 ![The folder as a grid, a film previewing in its tile](screenshots/grid.jpg)
 
@@ -77,6 +77,7 @@ Click the picture to play or pause, double-click it for fullscreen, and scroll f
 |---|---|
 | `N` `P` | Next or previous file |
 | `Ctrl+M` | Every file in the folder as a grid; the video under the pointer flips through frames from across it |
+| `Ctrl+Shift+M` | The same with its subfolders' files, or without them again |
 | `Ctrl++` `Ctrl+−` | Bigger or smaller tiles in the grid |
 | `Tab` | Show or hide the controls |
 | `F` / `Esc` | Fullscreen / leave fullscreen or hide the controls |
@@ -84,6 +85,7 @@ Click the picture to play or pause, double-click it for fullscreen, and scroll f
 | `Ctrl+C` | Copy the picture as it shows, or the video's frame |
 | `Delete` / `Ctrl+Z` | Move to the Trash and show the next / bring it back |
 | `Ctrl+O` | Open files |
+| `Ctrl+Shift+O` | Open a folder |
 | `?` | Every shortcut |
 | `Q` | Quit |
 

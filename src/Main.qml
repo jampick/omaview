@@ -610,6 +610,8 @@ ApplicationWindow {
             anchors.centerIn: parent
             visible: !backend.hasMedia && backend.reading !== ""
             width: Math.min(parent.width - 48, 520)
+            // A folder named like markup, "<b>Photos" say, is shown as typed.
+            textFormat: Text.PlainText
             text: qsTr("Reading %1").arg(backend.reading)
             color: "#9a9aa0"
             font.pixelSize: 14
